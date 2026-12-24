@@ -1,0 +1,190 @@
+{
+ "note": "Made by make-fixtures.sh with the Rust reference. The keys are for tests only.",
+ "keys": {
+  "owner": {
+   "algorithm": "ed25519",
+   "name": "owner",
+   "protection": "none",
+   "public_key": "9af79dadecf98179379cf887d3e355840ff4b012481947c9b9bef6ac71947fad"
+  },
+  "writer": {
+   "algorithm": "ed25519",
+   "name": "writer",
+   "protection": "none",
+   "public_key": "104e889da006568bf0fd8d9760a35d892eafa85f53e8711900a8c07901bbe877"
+  },
+  "second": {
+   "algorithm": "ed25519",
+   "name": "second",
+   "protection": "none",
+   "public_key": "778463971bea692109b15ce0681327231f506c27b14830efb4ea138dce319e65"
+  },
+  "issuer": {
+   "algorithm": "ed25519",
+   "name": "issuer",
+   "protection": "none",
+   "public_key": "e9fbf6e7dacd74558db5432ca42b24271cb1c992f58907f111c434889e790653"
+  },
+  "remover": {
+   "algorithm": "ed25519",
+   "name": "remover",
+   "protection": "none",
+   "public_key": "d692df1abf2d5987094ba30d682b282713fe57e11fac305e2ae3e627320e3c5f"
+  },
+  "locked": {
+   "algorithm": "ed25519",
+   "name": "locked",
+   "protection": "passphrase",
+   "public_key": "feeefe0eecd32b6dd433c20be996cd1a6225bd001fc077281c59d8d7ec80ea4c"
+  }
+ },
+ "passphrase": "correct horse",
+ "v3": [
+  {
+   "count": 3,
+   "directory": "a1806dafe80e047aca2c00d7719901e5a57eca24702c484ff5e95c3f64f00b5e",
+   "id": "84bb096146f01cef037ba71ab08a8951f75e399ad71cae1322a9e4d6fa030d32",
+   "index_id": "84bb096146f01cef037ba71ab08a8951f75e399ad71cae1322a9e4d6fa030d32",
+   "key_name": "owner",
+   "prev": null,
+   "published_at": 1798125776,
+   "seq": 0,
+   "signer": "9af79dadecf98179379cf887d3e355840ff4b012481947c9b9bef6ac71947fad"
+  },
+  {
+   "count": 4,
+   "directory": "6e91b91b8f87bc6d322c6dc93bdc54db65a8b04751f7f20e0711230689f6afd4",
+   "id": "71816c131a089f31580b8078637b5407dc59cee9fc433ef2785b7df04806691a",
+   "index_id": "84bb096146f01cef037ba71ab08a8951f75e399ad71cae1322a9e4d6fa030d32",
+   "key_name": "owner",
+   "prev": "84bb096146f01cef037ba71ab08a8951f75e399ad71cae1322a9e4d6fa030d32",
+   "published_at": 1798125776,
+   "seq": 1,
+   "signer": "9af79dadecf98179379cf887d3e355840ff4b012481947c9b9bef6ac71947fad"
+  },
+  {
+   "count": 3,
+   "directory": "4844f1fddc9e534e7d39071ec6229e9527de3645b3934a4e8a3054e39ea3e8ef",
+   "id": "ca30e001c66856247d324a2004f9a29f7871b0d80f3deb8d369f97a0a3ac4924",
+   "index_id": "84bb096146f01cef037ba71ab08a8951f75e399ad71cae1322a9e4d6fa030d32",
+   "key_name": "owner",
+   "prev": "71816c131a089f31580b8078637b5407dc59cee9fc433ef2785b7df04806691a",
+   "published_at": 1798125776,
+   "seq": 2,
+   "signer": "9af79dadecf98179379cf887d3e355840ff4b012481947c9b9bef6ac71947fad"
+  }
+ ],
+ "v4": [
+  {
+   "count": 1,
+   "directory": "9408f47ea49351795ab990df6b67c59cd48c0ac89e095fda54ef9bda57cdfdbb",
+   "id": "f89f3799c8a23cdd6ae2aac86d055758916e752f09fc1b223a2f5e7b575f2770",
+   "index_id": "f89f3799c8a23cdd6ae2aac86d055758916e752f09fc1b223a2f5e7b575f2770",
+   "key_name": "owner",
+   "prev": null,
+   "published_at": 1798125776,
+   "seq": 0,
+   "signer": "9af79dadecf98179379cf887d3e355840ff4b012481947c9b9bef6ac71947fad"
+  },
+  {
+   "count": 1,
+   "directory": "9408f47ea49351795ab990df6b67c59cd48c0ac89e095fda54ef9bda57cdfdbb",
+   "id": "624672307b818208f8d225bee460ef9611332399b4e3c4093d1fde72a542f67a",
+   "index_id": "f89f3799c8a23cdd6ae2aac86d055758916e752f09fc1b223a2f5e7b575f2770",
+   "key_name": "issuer",
+   "prev": "f89f3799c8a23cdd6ae2aac86d055758916e752f09fc1b223a2f5e7b575f2770",
+   "published_at": 1798125776,
+   "seq": 1,
+   "signer": "9af79dadecf98179379cf887d3e355840ff4b012481947c9b9bef6ac71947fad"
+  },
+  {
+   "count": 2,
+   "directory": "58a93a058d4cce5956fbe7f964a32eae7bd6db6d49444b898cdc986b5a37a4fb",
+   "id": "fbed39998124e8e8adf288c2a952f65dcc53b65a4985620551ae3ca2a26dd5e3",
+   "index_id": "f89f3799c8a23cdd6ae2aac86d055758916e752f09fc1b223a2f5e7b575f2770",
+   "key_name": "writer",
+   "prev": "624672307b818208f8d225bee460ef9611332399b4e3c4093d1fde72a542f67a",
+   "published_at": 1798125777,
+   "seq": 2,
+   "signer": "9af79dadecf98179379cf887d3e355840ff4b012481947c9b9bef6ac71947fad"
+  },
+  {
+   "count": 2,
+   "directory": "58a93a058d4cce5956fbe7f964a32eae7bd6db6d49444b898cdc986b5a37a4fb",
+   "id": "d9c49d45ccae8daa2a0b43747b269875f6a11d2d743f38701a11cd09617f99cc",
+   "index_id": "f89f3799c8a23cdd6ae2aac86d055758916e752f09fc1b223a2f5e7b575f2770",
+   "key_name": "remover",
+   "prev": "fbed39998124e8e8adf288c2a952f65dcc53b65a4985620551ae3ca2a26dd5e3",
+   "published_at": 1798125777,
+   "seq": 3,
+   "signer": "9af79dadecf98179379cf887d3e355840ff4b012481947c9b9bef6ac71947fad"
+  },
+  {
+   "count": 2,
+   "directory": "58a93a058d4cce5956fbe7f964a32eae7bd6db6d49444b898cdc986b5a37a4fb",
+   "id": "4d98c059bc892aee4c166224b5f5b2ed75324a4c9d5f37dedddf9d8ffa08744f",
+   "index_id": "f89f3799c8a23cdd6ae2aac86d055758916e752f09fc1b223a2f5e7b575f2770",
+   "key_name": "owner",
+   "prev": "d9c49d45ccae8daa2a0b43747b269875f6a11d2d743f38701a11cd09617f99cc",
+   "published_at": 1798125777,
+   "seq": 4,
+   "signer": "9af79dadecf98179379cf887d3e355840ff4b012481947c9b9bef6ac71947fad"
+  },
+  {
+   "count": 1,
+   "directory": "c183828d5e26908a71520b01c3fb8c8c18ce3e1dcfb91f6df8b0e0f2fe927386",
+   "id": "1087e6c071fc53b03c3485bac0507deb8e86839025c5d1848c41d259dadee443",
+   "index_id": "f89f3799c8a23cdd6ae2aac86d055758916e752f09fc1b223a2f5e7b575f2770",
+   "key_name": "writer, second",
+   "prev": "4d98c059bc892aee4c166224b5f5b2ed75324a4c9d5f37dedddf9d8ffa08744f",
+   "published_at": 1798125777,
+   "seq": 5,
+   "signer": "9af79dadecf98179379cf887d3e355840ff4b012481947c9b9bef6ac71947fad"
+  }
+ ],
+ "upgraded": [
+  {
+   "count": 1,
+   "directory": "65c56de6ba30b72c0c749a1bf4f79be288c3030e531a2a34c74e34b760de93f2",
+   "id": "bf4fc12804bda2d09f84b9b22276bc765a258614234f542b3595647b5d59a76e",
+   "index_id": "bf4fc12804bda2d09f84b9b22276bc765a258614234f542b3595647b5d59a76e",
+   "key_name": "owner",
+   "prev": null,
+   "published_at": 1798125777,
+   "seq": 0,
+   "signer": "9af79dadecf98179379cf887d3e355840ff4b012481947c9b9bef6ac71947fad"
+  },
+  {
+   "count": 1,
+   "directory": "65c56de6ba30b72c0c749a1bf4f79be288c3030e531a2a34c74e34b760de93f2",
+   "id": "11d71823f55c165ac774d74b156bd9ece0c015a3cad729cddc883105440fde76",
+   "index_id": "bf4fc12804bda2d09f84b9b22276bc765a258614234f542b3595647b5d59a76e",
+   "key_name": "owner",
+   "prev": "bf4fc12804bda2d09f84b9b22276bc765a258614234f542b3595647b5d59a76e",
+   "published_at": 1798125777,
+   "seq": 1,
+   "signer": "9af79dadecf98179379cf887d3e355840ff4b012481947c9b9bef6ac71947fad"
+  }
+ ],
+ "private": {
+  "count": 3,
+  "directory": "4762d8d5762c1254eae91d70eb13c433a40db0708a8855625209bb1fa7a098db",
+  "id": "aac39ba2e8fe266ac0ba5cd69c71fac64d19b8f33d17daeb3fb67d26e7733de3",
+  "index_id": "aac39ba2e8fe266ac0ba5cd69c71fac64d19b8f33d17daeb3fb67d26e7733de3",
+  "key_name": "owner",
+  "prev": null,
+  "published_at": 1798125778,
+  "seq": 0,
+  "signer": "9af79dadecf98179379cf887d3e355840ff4b012481947c9b9bef6ac71947fad"
+ },
+ "invite": {
+  "invite": "nova-invite-aac39ba2e8fe266ac0ba5cd69c71fac64d19b8f33d17daeb3fb67d26e7733de3-pa0daad7d281ecd1be4234c1da366dc93f2e0da7589e36487d274e1845ed8904f-ef8c2b35e7f26f4e80d5fdc0d03bd97d6d3833e54121114216430190d2fbcce7b-d43a6ca1"
+ },
+ "invite_storage": {
+  "invite": "nova-invite-aac39ba2e8fe266ac0ba5cd69c71fac64d19b8f33d17daeb3fb67d26e7733de3-pa0daad7d281ecd1be4234c1da366dc93f2e0da7589e36487d274e1845ed8904f-409e5b2c"
+ },
+ "index_keys": {
+  "encryption": "nova-read-f8c2b35e7f26f4e80d5fdc0d03bd97d6d3833e54121114216430190d2fbcce7b",
+  "peering": "nova-peer-a0daad7d281ecd1be4234c1da366dc93f2e0da7589e36487d274e1845ed8904f"
+ }
+}

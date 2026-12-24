@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "name": "owner",
+  "algorithm": "ed25519",
+  "public_key": "9af79dadecf98179379cf887d3e355840ff4b012481947c9b9bef6ac71947fad",
+  "secret_key": "506a7fbd835d94dfa877565528c3df2a5f6255dc96ef32a8cb55e305317caba2"
+}

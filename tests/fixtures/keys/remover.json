@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "name": "remover",
+  "algorithm": "ed25519",
+  "public_key": "d692df1abf2d5987094ba30d682b282713fe57e11fac305e2ae3e627320e3c5f",
+  "secret_key": "3fb34f8d969720763e764464d7b70413bf1049fd6b9e345f6b7d5d20af92da30"
+}

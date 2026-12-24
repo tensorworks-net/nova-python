@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "name": "second",
+  "algorithm": "ed25519",
+  "public_key": "778463971bea692109b15ce0681327231f506c27b14830efb4ea138dce319e65",
+  "secret_key": "828e1102b901a445d9071313b362d64341fc20b09c60fc7039fa7fe7d25bbe43"
+}

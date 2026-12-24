@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "name": "issuer",
+  "algorithm": "ed25519",
+  "public_key": "e9fbf6e7dacd74558db5432ca42b24271cb1c992f58907f111c434889e790653",
+  "secret_key": "b01efac9e43d13b0d0be2c00e73c8032d6c8daadca900286a16b46a17ffd1e88"
+}

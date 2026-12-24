@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "name": "writer",
+  "algorithm": "ed25519",
+  "public_key": "104e889da006568bf0fd8d9760a35d892eafa85f53e8711900a8c07901bbe877",
+  "secret_key": "1d88cd1323c2269e0ef2e8b665ebee5d0115187b0ce5db30ebb57999fe588b47"
+}

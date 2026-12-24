@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "name": "locked",
+  "algorithm": "ed25519",
+  "public_key": "feeefe0eecd32b6dd433c20be996cd1a6225bd001fc077281c59d8d7ec80ea4c",
+  "secret_key": "1fedc97a625f10109f0ecfd40ee534653c6708e5c2bfca435de22d4307855b3ecaed7fc22fd484efd5cf00625d2a83d7",
+  "cipher": "xchacha20poly1305",
+  "nonce": "b06a8057178f528251b83d3115d6e1b76688f07b8271be5e",
+  "kdf": "argon2id",
+  "kdf_params": {
+    "salt": "ce4a1db7c44004623cc2200199ebce5b",
+    "m_cost": 19456,
+    "t_cost": 2,
+    "p_cost": 1
+  }
+}
