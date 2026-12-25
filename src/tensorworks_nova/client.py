@@ -55,6 +55,7 @@ class Client:
         timeout: float = 5.0,
         store: Store | None = None,
         identity: SigningKey | None = None,
+        compression: bool = True,
     ) -> None:
         """Set up a client. It connects when it is first used.
 
@@ -65,6 +66,7 @@ class Client:
             timeout: Seconds to wait for a peer to answer.
             store: Keeps verified metadata and small files, so that they are fetched only once.
             identity: A lasting peer key. By default each connection uses a new one, so peers cannot recognize you.
+            compression: Accept compressed replies. Peers use it when it is faster.
         """
         self._known = [p if isinstance(p, Peer) else Peer.parse(p) for p in peers]
         self._seeds = list(seeds)
@@ -72,7 +74,7 @@ class Client:
         self._timeout = timeout
         self._store = store
         self._found: list[Peer] | None = None
-        self._pool = Pool(Identity(identity, 0) if identity else None, timeout)
+        self._pool = Pool(Identity(identity, 0) if identity else None, timeout, compression=compression)
 
     def __enter__(self) -> Client:
         """Use the client in a `with` statement to close its connections."""

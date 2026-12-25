@@ -8,8 +8,8 @@ from collections import OrderedDict
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from . import _catalog, _rpc
-from ._tree import CHUNK, GROUP, MAX_WHOLE, RANGE, Outline
+from . import _catalog, _hash, _rpc
+from ._tree import CHUNK, GROUP, MAX_ENCODED, MAX_WHOLE, RANGE, Outline
 from .access import alias, peering_mark
 from .errors import NovaError
 from .version import Version
@@ -23,6 +23,8 @@ if TYPE_CHECKING:
 _REFRESH = 1.0
 _CACHED = 64 << 20  # bytes of outlines kept in memory
 _WARM = 8 << 20  # larger files get their outline before anyone asks
+_GATHERING = 1.0  # seconds after which a batch goes out as it is, so that the reader does not give up
+_ABSENT = b"\xff" * 4
 
 
 @dataclass(frozen=True, slots=True)
@@ -118,6 +120,18 @@ class Library:
         if size is None or size > MAX_WHOLE:
             return b""
         return size.to_bytes(8, "big") + (self._encode(key, size, 0, size) if size else b"")
+
+    def batch(self, keys: bytes) -> bytes:
+        """The objects with these hashes, as many as fit into one reply."""
+        reply = bytearray()
+        deadline = time.monotonic() + _GATHERING
+        for at in range(0, len(keys), _hash.LEN):
+            data = self.store.get(keys[at : at + _hash.LEN])
+            size = 4 + len(data or b"")
+            if reply and (len(reply) + size > MAX_ENCODED or time.monotonic() > deadline):
+                break
+            reply += _ABSENT if data is None else len(data).to_bytes(4, "big") + data
+        return bytes(reply)
 
     def range(self, key: bytes, start: int, length: int) -> bytes:
         """Encode part of a file, or refuse with an empty reply."""

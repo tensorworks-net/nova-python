@@ -46,7 +46,8 @@ An entry is a file, a folder (`entry.is_folder`) or another index (`entry.is_ind
 `entry.fields` holds the metadata. Whole numbers are `int`, and numbers with a fraction part are `float`, also `2.0`.
 
 `search` reads all entries of the index on this side. It misses nothing, and is slow for very large indexes on distant peers.
-Pass a `store` to `Client` to keep what was read for the next time.
+Pass a `store` to `Client` to keep what was read for the next time. Entries arrive up to 512 at a time, so the first one can take
+a moment on a slow connection.
 
 ## Files
 

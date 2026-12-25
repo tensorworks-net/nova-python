@@ -4,14 +4,18 @@ from __future__ import annotations
 
 import base64
 import json
+from contextlib import ExitStack, contextmanager
 from functools import cached_property
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
-from tensorworks_nova import Head, IndexKeys, Invite, MemoryStore, SigningKey
+from tensorworks_nova import Client, Head, IndexKeys, Invite, MemoryStore, Server, SigningKey, Store
 from tensorworks_nova.access import RecordCipher, peering_mark
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 FOLDER = Path(__file__).parent / "fixtures"
 
@@ -62,6 +66,15 @@ class Golden:
         last = found if isinstance(found, dict) else found[-1]
         inner.set_head(Head(last["index_id"], last["id"], last["seq"], 100), expected=None)
         return store
+
+
+@contextmanager
+def following(*stores: Store, keys: IndexKeys | None = None, timeout: float = 5.0) -> Iterator[Client]:
+    """A client that knows one server for each store."""
+    with ExitStack() as stack:
+        peering = [keys.peering] if keys and keys.peering else []
+        servers = [stack.enter_context(Server(s, host="127.0.0.1", keys=peering)) for s in stores]
+        yield stack.enter_context(Client(peers=[f"127.0.0.1:{s.port}" for s in servers], timeout=timeout))
 
 
 @pytest.fixture(scope="session")

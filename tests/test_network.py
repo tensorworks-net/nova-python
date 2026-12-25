@@ -6,11 +6,11 @@ import os
 import socket
 import threading
 import time
-from contextlib import ExitStack, contextmanager
 from typing import TYPE_CHECKING
 
 import pytest
 
+from conftest import following
 from tensorworks_nova import (
     AccessError,
     Client,
@@ -44,17 +44,7 @@ from tensorworks_nova._fetch import Peer
 from tensorworks_nova.index import safe_name, safe_paths
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
     from pathlib import Path
-
-
-@contextmanager
-def following(*stores: Store, keys: IndexKeys | None = None, timeout: float = 5.0) -> Iterator[Client]:
-    """A client that knows one server for each store."""
-    with ExitStack() as stack:
-        peering = [keys.peering] if keys and keys.peering else []
-        servers = [stack.enter_context(Server(s, host="127.0.0.1", keys=peering)) for s in stores]
-        yield stack.enter_context(Client(peers=[f"127.0.0.1:{s.port}" for s in servers], timeout=timeout))
 
 
 def test_publish_and_follow(tmp_path: Path, key: SigningKey) -> None:
@@ -414,7 +404,7 @@ def test_many_clients_and_a_prompt_stop(key: SigningKey) -> None:
 
 def test_a_server_survives_nonsense() -> None:
     with Server(MemoryStore(), host="127.0.0.1", udp_port=0, timeout=0.5) as server:
-        for data in (b"", b"GET / HTTP/1.1\r\n\r\n" + bytes(40), b"NOVAID02" + bytes(32), b"NOVAID02" + b"\x09" * 32):
+        for data in (b"", b"GET / HTTP/1.1\r\n\r\n" + bytes(40), b"NOVAID03" + bytes(32), b"NOVAID03" + b"\x09" * 32):
             with socket.create_connection(("127.0.0.1", server.port), 2) as sock:
                 sock.sendall(data)
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:

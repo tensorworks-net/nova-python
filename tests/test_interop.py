@@ -30,6 +30,8 @@ from tensorworks_nova import (
     Server,
     SigningKey,
 )
+from tensorworks_nova import _compression as compression
+from tensorworks_nova._channel import BATCH, Channel
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -38,6 +40,7 @@ if TYPE_CHECKING:
 CLI = os.environ.get("NOVA_CLI")
 pytestmark = [pytest.mark.interop, pytest.mark.skipif(not CLI, reason="NOVA_CLI is not set")]
 BIG = random.Random(3).randbytes(2_500_000)
+LINES = b"".join(b"line %d of %d\n" % (n, n * n % 977) for n in range(150_000))
 
 
 def free_port() -> int:
@@ -270,3 +273,110 @@ def test_nova_reads_a_private_index_of_this_package(nova: Nova, tmp_path: Path, 
             assert file.read() == BIG
         nova("download", first.index_id, str(tree.id), "-o", str(tmp_path / "out"), seed=seed)
         assert (tmp_path / "out" / "tree" / "sub" / "b.txt").read_bytes() == b"two\n"
+
+
+def make_text(folder: Path) -> dict[str, bytes]:
+    """A large file, a folder and many entries that all compress well."""
+    contents = {f"part {n % 3}/{n}.txt": f"some words {n} ".encode() * 40 for n in range(100)}
+    for name, data in contents.items():
+        (folder / "words" / name).parent.mkdir(parents=True, exist_ok=True)
+        (folder / "words" / name).write_bytes(data)
+    (folder / "many").mkdir()
+    for n in range(700):
+        (folder / "many" / f"note {n}.txt").write_bytes(b"")
+    (folder / "lines.txt").write_bytes(LINES)
+    return contents
+
+
+def saved_files(folder: Path) -> dict[str, bytes]:
+    return {p.relative_to(folder).as_posix(): p.read_bytes() for p in folder.rglob("*") if p.is_file()}
+
+
+@pytest.mark.parametrize("sends", [True, False])
+@pytest.mark.parametrize("takes", [True, False])
+def test_reading_compressed_replies_of_nova(
+    nova: Nova, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, sends: bool, takes: bool
+) -> None:
+    seen: list[tuple[int, int]] = []  # what was asked for, and how much smaller the reply was
+    saved = 0
+    request, unpack = Channel.request, compression.unpack
+
+    def counted(frame: bytes, most: int) -> bytes:
+        nonlocal saved
+        data = unpack(frame, most)
+        saved = len(data) - len(frame)
+        return data
+
+    def recorded(self: Channel, key: bytes, start: int, *rest: Any) -> bytes:
+        nonlocal saved
+        saved = 0
+        reply = request(self, key, start, *rest)
+        seen.append((start, saved))
+        return reply
+
+    nova.key("owner")
+    contents = make_text(tmp_path)
+    local = nova("create", "Text")["id"]
+    nova("add", local, str(tmp_path / "lines.txt"), str(tmp_path / "words"))
+    nova("add", local, *map(str, sorted((tmp_path / "many").iterdir())))
+    first = nova("publish", local, "owner")
+    nova("compression", "on" if sends else "off")
+    with nova.serving() as known:
+        peers = known.discover()
+        monkeypatch.setattr(Channel, "request", recorded)
+        monkeypatch.setattr(compression, "unpack", counted)
+        with Client(peers=peers, timeout=4, compression=takes) as client:
+            index = client.open(first["index_id"])
+            entries = {e.name: e for e in index}
+            assert len(entries) == 702
+            assert index.read_bytes(entries["lines.txt"]) == LINES
+            assert saved_files(index.download(entries["words"], tmp_path / "out")) == contents
+    batches = [smaller for start, smaller in seen if start == BATCH]
+    ranges = [smaller for start, smaller in seen if start < BATCH]
+    assert batches
+    assert len(seen) < 40
+    assert any(n > 10_000 for n in batches) == any(n > 100_000 for n in ranges) == (sends and takes)
+    assert (sends and takes) or not any(batches + ranges)
+
+
+@pytest.mark.parametrize("sends", [True, False])
+@pytest.mark.parametrize("takes", [True, False])
+def test_nova_reads_compressed_replies_of_this_package(
+    nova: Nova, tmp_path: Path, key: SigningKey, monkeypatch: pytest.MonkeyPatch, *, sends: bool, takes: bool
+) -> None:
+    seen: list[tuple[bytes, int]] = []
+    replies: list[int] = []
+    pack, reply = compression.Chooser.pack, Channel.reply
+
+    def recorded(self: compression.Chooser, of: bytes, data: bytes, pace: int) -> tuple[int, bytes]:
+        codec, payload = pack(self, of, data, pace)
+        seen.append((of, len(data) - len(payload)))
+        return codec, payload
+
+    def replied(self: Channel, codec: int, payload: bytes) -> None:
+        replies.append(codec)
+        reply(self, codec, payload)
+
+    monkeypatch.setattr(compression.Chooser, "pack", recorded)
+    monkeypatch.setattr(Channel, "reply", replied)
+    contents = make_text(tmp_path)
+    store = MemoryStore()
+    draft = Draft.create(store, "Text")
+    lines = draft.add_file(tmp_path / "lines.txt")
+    words = draft.add_folder(tmp_path / "words")
+    for n in range(700):
+        draft.add_bytes(f"note {n}.txt", b"", fields={"creator": "Ada"})
+    first = draft.publish(key)
+    nova("compression", "on" if takes else "off")
+    with Server(store, host="127.0.0.1", udp_port=0, compression=sends) as server:
+        seed = seed_of(server)
+        assert nova("follow", first.index_id, "--trust", key.public_key, seed=seed)["index"]["file_count"] == 702
+        for entry in (lines, words):
+            nova("download", first.index_id, str(entry.id), "-o", str(tmp_path / "out"), seed=seed)
+    assert (tmp_path / "out" / "lines.txt").read_bytes() == LINES
+    assert saved_files(tmp_path / "out" / "words") == contents
+    if sends and takes:
+        assert any(of == bytes(32) and smaller > 10_000 for of, smaller in seen)
+        assert any(of == lines.root and smaller > 100_000 for of, smaller in seen)
+    else:
+        assert set(replies) == {0}

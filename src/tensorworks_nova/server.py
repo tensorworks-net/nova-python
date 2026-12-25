@@ -13,7 +13,8 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from . import _discovery, _hash
-from ._channel import BLOCK_FRAGMENT, HEADER, PRIVATE, RPC, TICKET, Channel, Identity
+from ._channel import BATCH, BLOCK_FRAGMENT, HEADER, PRIVATE, RPC, TICKET, Channel, Identity
+from ._compression import ACCEPTED, NONE, Chooser
 from ._library import Library
 from ._rpc import MAX_REQUEST
 from .errors import NetworkError, NovaError
@@ -64,6 +65,7 @@ class Server:
         keys: Iterable[SecretKey] = (),
         identity: SigningKey | None = None,
         timeout: float = 5.0,
+        compression: bool = True,
     ) -> None:
         """Set up a server. `start`, or a `with` statement, opens its ports.
 
@@ -78,6 +80,7 @@ class Server:
             keys: Peering keys of the private indexes to serve. Without its key, an index stays hidden.
             identity: The key of this peer. By default a new one, which gives it a new peer ID.
             timeout: Seconds to wait for a slow peer.
+            compression: Compress replies for peers that accept it, when that is faster.
         """
         if udp_port == _discovery.PORT:
             raise ValueError(f"UDP port {_discovery.PORT} is reserved for the local network")
@@ -86,6 +89,7 @@ class Server:
         self._lan = lan
         self._seeds = list(seeds)
         self._timeout = timeout
+        self._compression = compression
         self._identity = Identity(identity or SigningKey.generate(), secrets.randbits(64))
         self._public = Library(store, None)
         self._private = {key: Library(store, key) for key in keys}
@@ -216,13 +220,15 @@ class Server:
             client.sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
             channel = Channel.accept(client.sock, self._timeout, self._identity)
             library = self._public
+            chooser = Chooser()
             first = True
             while not self._stopped.is_set():
                 client.idle_since = time.monotonic()
                 header = channel.receive(HEADER, idle=_IDLE)
                 client.idle_since = None
                 key = header[:32]
-                start, length = int.from_bytes(header[32:40], "big"), int.from_bytes(header[40:], "big")
+                start, length = int.from_bytes(header[32:40], "big"), int.from_bytes(header[42:], "big")
+                codecs, pace = header[40:42]
                 if start == PRIVATE:
                     if not first:
                         return
@@ -232,12 +238,14 @@ class Server:
                     continue
                 first = False
                 body = b""
-                if start == RPC:
-                    if not 0 < length <= MAX_REQUEST:
+                if start in {RPC, BATCH}:
+                    if not 0 < length <= MAX_REQUEST or (start == BATCH and length % _hash.LEN):
                         return
                     body = channel.receive(length)
-                reply = self._reply(library, key, start, length, body)
-                channel.send(len(reply).to_bytes(4, "big") + reply)
+                codec, reply = NONE, self._reply(library, key, start, length, body)
+                if self._compression and codecs & ACCEPTED:
+                    codec, reply = chooser.pack(key, reply, pace)
+                channel.reply(codec, reply)
         except (NovaError, OSError):
             pass  # this peer is gone or misbehaves, and others are not affected
         finally:
@@ -248,6 +256,8 @@ class Server:
     def _reply(self, library: Library, key: bytes, start: int, length: int, body: bytes) -> bytes:
         if start == RPC:
             return library.call(key, body)
+        if start == BATCH:
+            return library.batch(body)
         if start == BLOCK_FRAGMENT:
             return b""
         if start == TICKET:

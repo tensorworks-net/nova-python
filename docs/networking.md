@@ -22,6 +22,20 @@ firewall. A server accepts 64 connections, and 16 from one address.
 The Nova apps also find each other through a public libp2p network. This package has no part in it. An app can still read from
 your server if it knows it as a seed.
 
+## Compression
+
+A server compresses a reply with zstd if that brings it to the client sooner. It looks at the speed of the connection, its own
+speed and how much the last replies from the same file shrank. Everything is verified as before, and a reply can never unpack to
+more than the client asked for. `compression` turns it off on either side:
+
+```python
+client = Client(peers=peers, compression=False)
+server = Server(store, compression=False)
+```
+
+The length of a compressed reply tells someone who watches the encrypted connection a little about its contents. Turn compression
+off if that matters. Files of an encrypted index don't shrink, so they are sent as they are. Stores keep files uncompressed.
+
 ## Trust
 
 Connections are encrypted, and peers prove an identity. By default that is a new one each time. Set `identity` to keep one, and

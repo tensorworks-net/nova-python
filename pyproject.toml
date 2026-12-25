@@ -28,7 +28,13 @@ classifiers = [
   "Topic :: System :: Archiving",
   "Typing :: Typed",
 ]
-dependencies = ["argon2-cffi>=23.1", "blake3>=1.0", "cryptography>=42", "numpy>=1.24"]
+dependencies = [
+  "argon2-cffi>=23.1",
+  "blake3>=1.0",
+  "cryptography>=42",
+  "numpy>=1.24",
+  "zstandard>=0.22; python_version < '3.14'",
+]
 
 [project.optional-dependencies]
 dev = ["build>=1.2", "mypy>=1.13", "pytest>=8", "ruff>=0.12", "twine>=6"]

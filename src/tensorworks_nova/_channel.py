@@ -7,7 +7,7 @@ import time
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from . import _hash
+from . import _compression, _hash
 from ._noise import KEY, TAG, Handshake
 from .errors import AccessError, NetworkError, VerificationError
 from .keys import SigningKey, verify_signature
@@ -17,13 +17,14 @@ if TYPE_CHECKING:
 
     from .access import SecretKey
 
-HELLO = b"NOVAID02"
+HELLO = b"NOVAID03"
 HEADER = 48
 PROOF = 8 + 32 + 64
 RPC = (1 << 64) - 1
 BLOCK_FRAGMENT = RPC - 1
 PRIVATE = RPC - 2
 TICKET = RPC - 3
+BATCH = RPC - 4
 MAX_FRAME = 65535
 _OPENING = KEY + 1 + TAG
 _ANSWER = KEY + TAG
@@ -67,6 +68,7 @@ class Channel:
         self.handshake = b""
         self.peer_id = ""
         self.session = 0
+        self.taker: _compression.Taker | None = None  # accepts compressed replies if there is one
 
     def close(self) -> None:
         """End the connection."""
@@ -103,13 +105,14 @@ class Channel:
 
     # Frames
 
-    def send(self, data: bytes) -> None:
-        """Send bytes."""
+    def send(self, *parts: bytes) -> None:
+        """Send bytes. Each part begins a frame of its own."""
         out = bytearray()
         step = MAX_FRAME - TAG
-        for at in range(0, len(data), step):
-            sealed = self._out.encrypt(data[at : at + step])
-            out += len(sealed).to_bytes(2, "big") + sealed
+        for data in parts:
+            for at in range(0, len(data), step):
+                sealed = self._out.encrypt(data[at : at + step])
+                out += len(sealed).to_bytes(2, "big") + sealed
         self._write_raw(bytes(out))
 
     def receive(self, length: int, *, idle: float | None = None) -> bytes:
@@ -170,11 +173,25 @@ class Channel:
 
     def request(self, key: bytes, start: int, length: int, most: int, body: bytes = b"") -> bytes:
         """Send a request and return the reply. An empty reply means that the peer cannot help."""
-        self.send(key + start.to_bytes(8, "big") + length.to_bytes(8, "big") + body)
-        size = int.from_bytes(self.receive(4), "big")
+        accepted = bytes((_compression.ACCEPTED, self.taker.pace)) if self.taker else bytes(2)
+        self.send(key + start.to_bytes(8, "big") + accepted + length.to_bytes(6, "big") + body)
+        codec, *rest = self.receive(4)
+        size = int.from_bytes(rest, "big")
         if size > most:
             raise NetworkError("a peer sent a reply that is too long")
-        return self.receive(size) if size else b""
+        if codec != _compression.NONE and (codec != _compression.ZSTD or not self.taker):
+            raise VerificationError("a peer sent a reply in a format that was not accepted")
+        missing, begun = size - len(self._inbox), time.perf_counter()
+        payload = self.receive(size)
+        if self.taker:
+            self.taker.received(missing, time.perf_counter() - begun)
+            if codec:
+                return self.taker.unpack(payload, most)
+        return payload
+
+    def reply(self, codec: int, payload: bytes) -> None:
+        """Answer a request. The client measures its pace from the end of the first frame."""
+        self.send(bytes((codec,)) + len(payload).to_bytes(3, "big"), payload)
 
     # The side that serves
 

@@ -61,6 +61,7 @@ python examples/read.py --seed 127.0.0.1:47480 INDEX_ID
 | Keys | One key, or [several with separate roles](https://github.com/tensorworks-net/nova-python/blob/main/docs/publishing-keys.md) |
 | Private indexes | Peering keys, encryption and invites |
 | Find peers | By address, through a seed, or on the local network |
+| Transfer | Small objects many at a time, and everything compressed when that is faster |
 
 These parts of Nova are **not** included: finding peers through the public libp2p network, NAT traversal, bridges to
 BitTorrent and others, preservation groups, search on remote peers, and SPARQL. To read a public index over the internet

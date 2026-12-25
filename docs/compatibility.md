@@ -4,6 +4,9 @@ This package implements the wire format in Nova's
 [protocol specification](https://github.com/tensorworks-net/nova/blob/main/PROTOCOL.md). Its tests read indexes that Nova made,
 and run against the Nova command-line client in both directions.
 
+Both sides need the same handshake, which is `NOVAID03`. Peers with the earlier `NOVAID02`, in Nova or in this package, cannot
+connect. The signed indexes themselves are the same as before:
+
 | Index | Older versions of Nova | Nova with shared publishing |
 | --- | --- | --- |
 | One key (the default) | Yes | Yes |
@@ -16,6 +19,11 @@ available", and Nova then does the work itself.
 
 Hashes of ranges are computed with NumPy, at some tens of MB/s on one core. A server reads a large file once to prepare it, and
 keeps the result next to the file.
+
+## Compression
+
+Python 3.14 and later use `compression.zstd` of the standard library. It is an optional part of Python that the usual installers
+include. Older versions use the package [zstandard](https://pypi.org/project/zstandard/), which pip installs with this one.
 
 ## Versions of this package
 

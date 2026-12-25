@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, BinaryIO, TypeVar
 from blake3 import blake3
 
 from . import _catalog, _hash
+from ._fetch import MAX_BATCH
 from ._tree import RANGE
 from .access import IndexKeys, RecordCipher
 from .entry import Entry, FolderFile, decode_files, split_words
@@ -33,6 +34,9 @@ _In = TypeVar("_In")
 _Out = TypeVar("_Out")
 
 _LANES = 8
+_BATCHES = 4  # under way at the same time
+_NODES = 32  # of the catalog in one batch
+_SMALL = 256 << 10  # larger files gain little from company
 _RESERVED = re.compile(r"(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])(\..*)?", re.IGNORECASE)
 _UNSAFE = re.compile(r'[\x00-\x1f\x7f<>:"/\\|?*]')
 _MAX_NAME = 200
@@ -63,7 +67,7 @@ class Index:
         self._directory = _catalog.Directory.decode(
             fetcher.object(self.version.directory), count=self.version.count, private=self._private
         )
-        self.config = Config() if self._sealed else Config.decode(self._record(self._directory.schema))
+        self.config = Config() if self._sealed else Config.decode(next(self._records([self._directory.schema])))
 
     def __repr__(self) -> str:
         """Show what it is."""
@@ -122,14 +126,14 @@ class Index:
 
     # Entries
 
-    def _record(self, key: bytes) -> bytes:
+    def _records(self, keys: Iterable[bytes]) -> Iterator[bytes]:
         if self._sealed:
             raise AccessError("this index is encrypted, and its encryption key was not given")
-        data = self._fetcher.object(key)
-        return self._cipher.open(data) if self._cipher else data
+        found = self._fetcher.objects(keys)
+        return map(self._cipher.open, found) if self._cipher else found
 
-    def _read(self, item: _catalog.FileItem) -> Entry:
-        entry = Entry.from_record(item.id, item.added_at, self._record(item.manifest))
+    def _read(self, item: _catalog.FileItem, record: bytes) -> Entry:
+        entry = Entry.from_record(item.id, item.added_at, record)
         if not entry.is_index:
             hidden = entry.files.plain if entry.files else entry.plain
             if (hidden is not None) != (self._cipher is not None) or (hidden and not (entry.root or entry.files)):
@@ -142,12 +146,16 @@ class Index:
     def _leaves(self, link: _catalog.Link, *, content: bool) -> Iterator[list[_catalog.Item]]:
         stack = [("", link)]
         while stack:
-            prefix, here = stack.pop()
-            node = _catalog.read_node(self._fetcher.object(here.root), here, prefix, content=content)
-            if isinstance(node, dict):
-                stack += [(prefix + digit, child) for digit, child in reversed(node.items())]
-            else:
-                yield node
+            stack, together = stack[:-_NODES], stack[-_NODES:][::-1]
+            below = []
+            objects = self._fetcher.objects(here.root for _, here in together)
+            for (prefix, here), data in zip(together, objects, strict=True):
+                node = _catalog.read_node(data, here, prefix, content=content)
+                if isinstance(node, dict):
+                    below += [(prefix + digit, child) for digit, child in node.items()]
+                else:
+                    yield node
+            stack += reversed(below)
 
     def entry_ids(self) -> Iterator[int]:
         """The IDs of all entries, in no particular order. Works without the encryption key."""
@@ -155,11 +163,12 @@ class Index:
             yield from (item.id for item in leaf if isinstance(item, _catalog.FileItem))
 
     def entries(self) -> Iterator[Entry]:
-        """All entries, in no particular order. They are fetched as you go."""
-        with ThreadPoolExecutor(_LANES, "nova-entries") as pool:
-            for leaf in self._leaves(self._directory.metadata, content=False):
-                items = [item for item in leaf if isinstance(item, _catalog.FileItem)]
-                yield from _ordered(pool, self._read, items, _LANES * 2)
+        """All entries, in no particular order. They are fetched as you go, many at a time."""
+        leaves = self._leaves(self._directory.metadata, content=False)
+        groups = _groups((item for leaf in leaves for item in leaf if isinstance(item, _catalog.FileItem)), lambda _: 0)
+        with ThreadPoolExecutor(_BATCHES, "nova-entries") as pool:
+            for items, records in _ordered(pool, lambda g: (g, self._records(i.manifest for i in g)), groups, _BATCHES):
+                yield from map(self._read, items, records)
 
     __iter__ = entries
 
@@ -172,8 +181,10 @@ class Index:
         for depth in range(_catalog.MAX_DEPTH + 1):
             node = _catalog.read_node(self._fetcher.object(link.root), link, key[:depth], content=False)
             if isinstance(node, list):
-                found = (item for item in node if isinstance(item, _catalog.FileItem) and item.id == entry_id)
-                return next(map(self._read, found), None)
+                for item in node:
+                    if isinstance(item, _catalog.FileItem) and item.id == entry_id:
+                        return self._read(item, next(self._records([item.manifest])))
+                return None
             if key[depth] not in node:
                 return None
             link = node[key[depth]]
@@ -225,15 +236,18 @@ class Index:
         data = self._fetcher.range(root, file.size, start)
         return self._cipher.crypt(file.plain, start, data) if self._cipher and file.plain is not None else data
 
-    def _contents(self, file: Entry | FolderFile) -> Iterator[bytes]:
-        """The readable bytes in order. Fails at the end if they do not match the signed hash."""
+    def _contents(self, file: Entry | FolderFile, whole: bytes | None = None) -> Iterator[bytes]:
+        """The readable bytes in order. Fails at the end if they do not match the signed hash.
+
+        `whole` is the stored file if it is here already.
+        """
         hasher, at = blake3(), 0
-        for stored in self._ranges(_stored_root(file), file.size, 0):
+        for stored in self._ranges(_stored_root(file), file.size, 0) if whole is None else (whole,):
             part = self._cipher.crypt(file.plain, at, stored) if self._cipher and file.plain is not None else stored
             at += len(part)
             hasher.update(part)
             yield part
-        if hasher.digest() != (file.plain or file.root):
+        if at != file.size or hasher.digest() != (file.plain or file.root):
             raise VerificationError(f"{file.name!r} does not match its signed hash")
 
     def open(self, file: Entry | FolderFile) -> BinaryIO:
@@ -285,12 +299,18 @@ class Index:
             self._download_file(item, target, progress)
         return target
 
-    def _download_file(self, file: Entry | FolderFile, target: Path, progress: Callable[[int], object] | None) -> None:
+    def _download_file(
+        self,
+        file: Entry | FolderFile,
+        target: Path,
+        progress: Callable[[int], object] | None,
+        whole: bytes | None = None,
+    ) -> None:
         _stored_root(file)
         handle, name = tempfile.mkstemp(dir=target.parent, prefix=".nova-")
         try:
             with os.fdopen(handle, "wb") as out:
-                for part in self._contents(file):
+                for part in self._contents(file, whole):
                     out.write(part)
                     if progress:
                         progress(len(part))
@@ -301,14 +321,22 @@ class Index:
             raise
 
     def _download_folder(self, files: list[FolderFile], target: Path, progress: Callable[[int], object] | None) -> None:
-        for file in files:
-            _stored_root(file)
+        roots = [_stored_root(file) for file in files]
         temporary = Path(tempfile.mkdtemp(dir=target.parent, prefix=".nova-"))
         try:
-            for file, relative in zip(files, safe_paths(f.path for f in files), strict=True):
-                place = temporary / relative
+            jobs = list(zip(files, roots, map(temporary.joinpath, safe_paths(f.path for f in files)), strict=True))
+            for _, _, place in jobs:
                 place.parent.mkdir(parents=True, exist_ok=True)
-                self._download_file(file, place, progress)
+            groups = _groups((job for job in jobs if 0 < job[0].size <= _SMALL), lambda job: job[0].size)
+            with ThreadPoolExecutor(_BATCHES, "nova-download") as pool:
+                for group, contents in _ordered(
+                    pool, lambda g: (g, self._fetcher.objects(root for _, root, _ in g)), groups, _BATCHES
+                ):
+                    for (file, _, place), whole in zip(group, contents, strict=True):
+                        self._download_file(file, place, progress, whole)
+            for file, _, place in jobs:
+                if not 0 < file.size <= _SMALL:
+                    self._download_file(file, place, progress)
             temporary.chmod(0o777 & ~_umask())
             temporary.rename(target)
         except BaseException:
@@ -349,6 +377,20 @@ def _ordered(pool: ThreadPoolExecutor, work: Callable[[_In], _Out], items: Itera
     finally:
         for future in waiting:
             future.cancel()
+
+
+def _groups(items: Iterable[_In], size: Callable[[_In], int]) -> Iterator[list[_In]]:
+    """Split a list of objects into parts that fit into one reply each."""
+    group: list[_In] = []
+    total = 0
+    for item in items:
+        if group and (len(group) == MAX_BATCH or total + size(item) > RANGE):
+            yield group
+            group, total = [], 0
+        group.append(item)
+        total += size(item)
+    if group:
+        yield group
 
 
 class _Contents(io.RawIOBase):
